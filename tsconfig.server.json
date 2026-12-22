@@ -13,5 +13,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["server", "test"]
+  "include": ["server", "worker", "test"]
 }

@@ -217,3 +217,74 @@ test("duel rooms synchronize two players through countdown and solution submissi
     db.close();
   }
 });
+
+test("all API routes return JSON, preserve auth checks, and report unknown and server errors as JSON", async () => {
+  const db = createDatabase(":memory:");
+  const server = createApp(db).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address() as AddressInfo;
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  async function request(path: string, method = "GET", body?: string, cookie?: string) {
+    const headers = new Headers();
+    if (body !== undefined) headers.set("Content-Type", "application/json");
+    if (cookie) headers.set("Cookie", cookie);
+    return fetch(`${baseUrl}${path}`, { method, headers, body });
+  }
+
+  try {
+    const cases: Array<{ path: string; method?: string; body?: string; status: number }> = [
+      { path: "/api/health", status: 200 },
+      { path: "/api/auth/session", status: 200 },
+      { path: "/api/auth/register", method: "POST", body: "{}", status: 400 },
+      { path: "/api/auth/login", method: "POST", body: "{", status: 400 },
+      { path: "/api/auth/logout", method: "POST", status: 401 },
+      { path: "/api/auth/activity", status: 401 },
+      { path: "/api/auth/profile", method: "PATCH", body: "{}", status: 401 },
+      { path: "/api/auth/settings", method: "PATCH", body: "{}", status: 401 },
+      { path: "/api/auth/account", method: "DELETE", status: 401 },
+      { path: "/api/duels/rooms", method: "POST", body: "{}", status: 401 },
+      { path: "/api/duels/rooms/ABC-123/join", method: "POST", status: 401 },
+      { path: "/api/duels/rooms/ABC-123/ready", method: "POST", status: 401 },
+      { path: "/api/duels/rooms/ABC-123/start", method: "POST", status: 401 },
+      { path: "/api/duels/queue", method: "POST", body: "{}", status: 401 },
+      { path: "/api/duels/queue", method: "DELETE", status: 401 },
+      { path: "/api/duels/queue", status: 401 },
+      { path: "/api/duels/test-id", status: 401 },
+      { path: "/api/duels/test-id/submit", method: "POST", body: "{}", status: 401 },
+      { path: "/api/progress", status: 401 },
+      { path: "/api/progress/attempts", method: "POST", body: "{}", status: 401 },
+      { path: "/api/progress/drafts/test-task", status: 401 },
+      { path: "/api/progress/drafts/test-task", method: "PUT", body: "{}", status: 401 },
+      { path: "/api/unknown", status: 404 },
+    ];
+
+    for (const item of cases) {
+      const response = await request(item.path, item.method, item.body);
+      assert.equal(response.status, item.status, `${item.method ?? "GET"} ${item.path}`);
+      assert.match(response.headers.get("content-type") ?? "", /^application\/json\b/i, `${item.path} content type`);
+      await response.json();
+    }
+
+    const registration = await request(
+      "/api/auth/register",
+      "POST",
+      JSON.stringify({ nickname: "api_json_user", email: "api-json@example.com", password: "correct horse battery" }),
+    );
+    assert.equal(registration.status, 201);
+    assert.match(registration.headers.get("content-type") ?? "", /^application\/json\b/i);
+    const cookie = registration.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(cookie);
+
+    db.exec("DROP TABLE activity");
+    const serverError = await request("/api/auth/activity", "GET", undefined, cookie);
+    assert.equal(serverError.status, 500);
+    assert.match(serverError.headers.get("content-type") ?? "", /^application\/json\b/i);
+    assert.deepEqual(await serverError.json(), { error: { message: "Внутренняя ошибка сервера." } });
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+    db.close();
+  }
+});

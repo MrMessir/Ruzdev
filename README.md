@@ -17,6 +17,36 @@ Vite проксирует запросы `/api` на Express. Для отдел�
 `npm run dev:api`. По умолчанию база создаётся в `data/ruzdev.sqlite`; папка не попадает в Git.
 Путь можно переопределить переменной окружения `DATABASE_PATH`.
 
+## Cloudflare Workers
+
+Worker из `worker/index.ts` отдаёт frontend из `dist` и направляет все запросы `/api` и `/api/*`
+к существующему Express API. Для этих путей включён `run_worker_first`, поэтому SPA fallback никогда
+не подменяет API-ответ страницей `index.html`. Worker пропускает только JSON-ответы; ошибки конфигурации,
+недоступность API и ответы другого формата возвращаются как JSON с соответствующим HTTP-статусом.
+
+Express backend проекта использует Node.js HTTP-сервер и нативный `better-sqlite3`, поэтому он не может
+быть запущен непосредственно внутри Cloudflare Workers. Разверните существующий backend на Node.js-хостинге
+с постоянным хранилищем для SQLite и настройте для него HTTPS. В API-сервисе задайте:
+
+- `NODE_ENV=production`;
+- `HOST=0.0.0.0`;
+- `PORT` — порт, переданный хостингом;
+- `DATABASE_PATH` — файл на постоянном диске, если путь по умолчанию не является постоянным.
+
+В репозитории есть `render.yaml` для Render Blueprint: он запускает существующую команду `npm start`,
+проверяет `/api/health` и монтирует постоянный диск в `/var/data`. При создании сервиса Render покажет
+условия тарифа/диска; проверьте стоимость до подтверждения. После деплоя возьмите HTTPS URL сервиса Render
+и задайте его как `API_ORIGIN` в Cloudflare.
+
+В Cloudflare укажите `API_ORIGIN` как HTTPS origin развернутого API (без `/api`; если backend расположен
+за префиксом пути, укажите origin с этим префиксом). Не коммитьте это значение в репозиторий. При отсутствии
+настройки Worker явно вернёт JSON `503`, а не HTML.
+
+Для публикации Worker установите зависимости и выполните `npm run deploy:worker` либо настройте Cloudflare
+Workers Builds: build command `npm run build`, deploy command `npx wrangler deploy`. Секрет/переменную
+`API_ORIGIN` задайте в Cloudflare Dashboard → Workers & Pages → `ruzdev` → Settings → Variables and Secrets.
+Сначала разверните API и задайте его `API_ORIGIN`, затем публикуйте Worker.
+
 ## Backend
 
 - Регистрация и вход с проверкой пароля, криптографическое хэширование через Node.js scrypt.
