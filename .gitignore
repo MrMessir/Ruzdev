@@ -1,0 +1,8 @@
+node_modules
+dist
+data/
+dist-server/
+coverage/
+*.log
+.DS_Store
+*.zip
