@@ -22,9 +22,9 @@ function BrandMark() {
   );
 }
 
-export function Logo({ className = "" }: { className?: string }) {
+export function Logo({ className = "", to = "/" }: { className?: string; to?: string }) {
   return (
-    <Link to="/" aria-label="RUZDEV — на главную" className={`inline-flex items-center gap-3 ${className}`}>
+    <Link to={to} aria-label="RUZDEV — на главную" className={`inline-flex items-center gap-3 ${className}`}>
       <BrandMark />
       <span className="text-[22px] font-extrabold tracking-tight text-white">RUZDEV</span>
     </Link>

@@ -46,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="pointer-events-none absolute bottom-0 right-0 w-[116px] select-none [mask-image:linear-gradient(to_bottom,transparent,#000_30%),linear-gradient(to_right,transparent,#000_35%)] [mask-composite:intersect]"
         />
         <div className="relative px-7 pb-5 pt-8">
-          <Logo />
+          <Logo to="/app" />
         </div>
         <nav aria-label="Разделы" className="relative space-y-1 px-[18px] pt-3">
           {items.map((item) => (
@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="min-w-0">
         {/* Верхняя панель: телефон */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-sidebar px-4 lg:hidden">
-          <Logo className="[&_svg]:size-8 [&_span]:text-lg" />
+          <Logo to="/app" className="[&_svg]:size-8 [&_span]:text-lg" />
           <div className="flex items-center gap-2">
             <LanguagePicker variant="menu" />
             <Link to="/profile#settings" aria-label="Настройки" className="flex size-10 items-center justify-center rounded-full text-mist transition-colors hover:bg-raise hover:text-lime-active">
